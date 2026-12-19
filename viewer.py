@@ -2,15 +2,12 @@
 import streamlit as st
 import chromadb
 import pandas as pd
-from chromadb.config import Settings
 
 
-# Initialize the ChromaDB client
+# Initialize the ChromaDB client (connects to a running ChromaDB server)
+@st.cache_resource
 def get_chroma_client():
-  client = chromadb.Client(Settings(chroma_api_impl="rest",
-                                    chroma_server_host="localhost",
-                                    chroma_server_http_port="8000"))
-  return client
+  return chromadb.HttpClient(host="localhost", port=8000)
 
 def main():
   view_database(get_chroma_client())
@@ -67,7 +64,11 @@ def view_database(client):
       st.write(f"Element {item_id_to_delete} wurde gelöscht.")
 
 def visualize(collection):
-  df = pd.DataFrame.from_dict(collection.get())
+  result = collection.get()
+  # keep only the per-item columns (drop "included" and fields that are None)
+  data = {k: v for k, v in result.items()
+          if k != "included" and v is not None}
+  df = pd.DataFrame(data)
   st.markdown("### Collection: **%s**" % collection.name)
   st.dataframe(df, width=1400)
 
